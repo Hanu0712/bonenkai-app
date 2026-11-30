@@ -4,3 +4,4 @@ server.mjs
 assets/hero_original.jpg
 
 .vercel
+node_modules/
