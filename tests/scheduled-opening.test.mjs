@@ -52,7 +52,7 @@ for(const suffix of ['', '-general','-vip','-specialvip','-premiumvip']){
  });
 }
 
-test('the real browser controller uses server time and opens automatically without a reload even with an incorrect device clock',async()=>{
+test('the closed browser controller never reopens after the scheduled opening or a network failure',async()=>{
  const source=await fs.readFile(new URL('../musubu-redcarpet-2026/public/reopening-capacity.js',import.meta.url),'utf8');
  for(const deviceNow of [0,Date.parse('2099-01-01')]){
   let serverNow=REOPENING_OPENS_MS-1000;const timers=[],events={};let fail=false;
@@ -64,10 +64,10 @@ test('the real browser controller uses server time and opens automatically witho
    fetch:async()=>{if(fail)throw Error('offline');return Response.json({ok:true,batch:'musubu-2026-final-reopening-20261130',limit:15,accepted:0,remaining:15,opensAt:REOPENING_OPENS_AT,serverNow,state:serverNow<REOPENING_OPENS_MS?'scheduled':'open'})}});
   vm.runInContext(source,context);
   await context.window.MUSUBU_CAPACITY.refresh();
-  assert.equal(body.dataset.capacityState,'scheduled');assert.equal(context.window.MUSUBU_CAPACITY.canSubmit,false);
-  assert.equal(timers[0].ms,1100);
-  serverNow=REOPENING_OPENS_MS;timers[0].fn();await context.window.MUSUBU_CAPACITY.refresh();
-  assert.equal(body.dataset.capacityState,'open');assert.equal(context.window.MUSUBU_CAPACITY.canSubmit,true);
+  assert.equal(body.dataset.capacityState,'closed');assert.equal(context.window.MUSUBU_CAPACITY.canSubmit,false);
+  assert.equal(timers.length,0);
+  serverNow=REOPENING_OPENS_MS;await context.window.MUSUBU_CAPACITY.refresh();
+  assert.equal(body.dataset.capacityState,'closed');assert.equal(context.window.MUSUBU_CAPACITY.canSubmit,false);
   fail=true;await context.window.MUSUBU_CAPACITY.checkBeforeSubmit();
   assert.equal(context.window.MUSUBU_CAPACITY.canSubmit,false,'network failures must not enable an unchecked submission');
  }
