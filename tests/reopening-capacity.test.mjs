@@ -17,27 +17,27 @@ function fixture() {
   return { store, gate, saved, forwarded, deps, submit: value => submitRegistration(value, deps) };
 }
 
-test('all four courses share ten seats under 100 simultaneous applications; old registrations are excluded', async () => {
+test('all four courses share fifteen seats under 100 simultaneous applications; old registrations are excluded', async () => {
   const f = fixture();
   for (let n = 0; n < 61; n++) f.store.values.set(`signups/old-${n}.json`, { value: record(n), etag: `old-${n}` });
-  assert.equal((await f.gate.status()).remaining, 10);
+  assert.equal((await f.gate.status()).remaining, 15);
   const results = await Promise.all(Array.from({ length: 100 }, (_, n) => f.submit(record(n))));
-  assert.equal(results.filter(r => r.body.ok).length, 10);
-  assert.equal(f.saved.length, 10); assert.equal(f.forwarded.length, 10);
-  assert.equal(new Set(f.saved.map(rec => rec.reopening.slot)).size, 10);
+  assert.equal(results.filter(r => r.body.ok).length, 15);
+  assert.equal(f.saved.length, 15); assert.equal(f.forwarded.length, 15);
+  assert.equal(new Set(f.saved.map(rec => rec.reopening.slot)).size, 15);
   assert(f.saved.every(rec => rec.reopening.batch === REOPENING_BATCH));
-  assert.deepEqual(await f.gate.status(), { ok: true, batch: REOPENING_BATCH, limit: 10, accepted: 10, remaining: 0, state: 'closed', opensAt: '2026-11-30T20:00:00+09:00', serverNow: Date.parse('2026-11-30T20:00:00+09:00') });
+  assert.deepEqual(await f.gate.status(), { ok: true, batch: REOPENING_BATCH, limit: 15, accepted: 15, remaining: 0, state: 'closed', opensAt: '2026-11-30T20:00:00+09:00', serverNow: Date.parse('2026-11-30T20:00:00+09:00') });
   assert.equal((await f.submit(record(101))).body.code, 'CAPACITY_FULL');
-  assert.equal(f.forwarded.length, 10);
-  assert.equal((await createCapacityGate(f.store, secret).status()).accepted, 10, 'redeploy must not reset seats');
+  assert.equal(f.forwarded.length, 15);
+  assert.equal((await createCapacityGate(f.store, secret).status()).accepted, 15, 'redeploy must not reset seats');
 });
 
 test('the final remaining seat cannot be taken twice', async () => {
   const f = fixture();
-  for (let n = 0; n < 9; n++) assert((await f.submit(record(n))).body.ok);
+  for (let n = 0; n < 14; n++) assert((await f.submit(record(n))).body.ok);
   const last = await Promise.all([f.submit(record(30)), f.submit(record(31))]);
   assert.equal(last.filter(r => r.body.ok).length, 1);
-  assert.equal(f.forwarded.length, 10);
+  assert.equal(f.forwarded.length, 15);
 });
 
 test('double-clicks, retries and an accepted retry after sellout do not create more registrations', async () => {
@@ -49,9 +49,9 @@ test('double-clicks, retries and an accepted retry after sellout do not create m
   assert(retry.body.ok && retry.body.duplicate); assert.equal(f.forwarded.length, 1);
   const edit = await f.submit({ ...record(0), insta: '@changed' });
   assert.equal(edit.body.code, 'ALREADY_REGISTERED');
-  for (let n = 1; n < 10; n++) await f.submit(record(n));
+  for (let n = 1; n < 15; n++) await f.submit(record(n));
   assert((await f.submit(record(0))).body.duplicate);
-  assert.equal(f.forwarded.length, 10);
+  assert.equal(f.forwarded.length, 15);
 });
 
 test('validation failures consume no seats or writes', async () => {
@@ -69,7 +69,7 @@ test('a definite failure before forwarding releases only its own claim', async (
   assert.equal((await f.submit(record(0))).body.code, 'SAVE_FAILED');
   assert.equal(f.store.values.size, 0); assert.equal(f.forwarded.length, 0);
   f.deps.persist = async rec => f.saved.push(rec);
-  for (let n = 0; n < 10; n++) assert((await f.submit(record(n))).body.ok);
+  for (let n = 0; n < 15; n++) assert((await f.submit(record(n))).body.ok);
   assert.equal((await f.gate.status()).state, 'closed');
   const path = `${CAPACITY_PREFIX}slots/01.json`;
   const etag = f.store.values.get(path).etag;
@@ -86,11 +86,11 @@ for (const failure of ['forward', 'receipt']) test(`uncertain ${failure} results
   assert.equal((await f.submit(record(0))).body.code, 'REGISTRATION_PENDING');
   f.store.failAccepted = false;
   f.deps.forward = async rec => { f.forwarded.push(rec); return true; };
-  for (let n = 1; n < 10; n++) assert((await f.submit(record(n))).body.ok);
-  assert.equal((await f.submit(record(10))).body.code, 'CAPACITY_BUSY');
+  for (let n = 1; n < 15; n++) assert((await f.submit(record(n))).body.ok);
+  assert.equal((await f.submit(record(15))).body.code, 'CAPACITY_BUSY');
   const status = await f.gate.status();
-  assert.equal(status.accepted, 9); assert.equal(status.remaining, 0); assert.equal(status.state, 'busy');
-  assert.equal(f.forwarded.length, 10);
+  assert.equal(status.accepted, 14); assert.equal(status.remaining, 0); assert.equal(status.state, 'busy');
+  assert.equal(f.forwarded.length, 15);
 });
 
 test('storage outages fail closed and do not forward a registration', async () => {
@@ -126,7 +126,7 @@ for (const suffix of ['', '-general', '-vip', '-specialvip', '-premiumvip']) {
   test(`capacity status and full errors propagate through ${suffix || 'shared'} LP proxy`, async () => {
     const { availability } = await import(`../musubu-redcarpet-2026${suffix}/lib/availability.mjs`);
     const { register } = await import(`../musubu-redcarpet-2026${suffix}/lib/signup.mjs`);
-    const closed = { ok: true, batch: REOPENING_BATCH, limit: 10, accepted: 10, remaining: 0, state: 'closed', opensAt: '2026-11-30T20:00:00+09:00', serverNow: Date.parse('2026-11-30T20:00:00+09:00') };
+    const closed = { ok: true, batch: REOPENING_BATCH, limit: 15, accepted: 15, remaining: 0, state: 'closed', opensAt: '2026-11-30T20:00:00+09:00', serverNow: Date.parse('2026-11-30T20:00:00+09:00') };
     const result = await availability(new Request('https://review.example/api/availability'), async () => Response.json(closed));
     assert.deepEqual(await result.json(), closed); assert.match(result.headers.get('cache-control'), /no-store/);
     for (const bad of [{ ok: true }, { ...closed, limit: 100 }, { ...closed, state: 'open' }]) {
