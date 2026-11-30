@@ -63,11 +63,17 @@ export async function register(request, fetchService = fetch) {
       redirect: "error",
       signal: AbortSignal.timeout(45000),
     });
-    if (response.status >= 400 && response.status < 500) {
-      return json({ ok: false, error: "お申込みを受け付けられませんでした。入力内容をご確認ください。" }, 422);
-    }
     let result;
     try { result = await response.json(); } catch { result = null; }
+    const capacityCodes = ['CAPACITY_NOT_OPEN', 'CAPACITY_FULL', 'CAPACITY_BUSY', 'CAPACITY_UNAVAILABLE', 'REGISTRATION_PENDING', 'ALREADY_REGISTERED'];
+    if ([409, 503].includes(response.status) && capacityCodes.includes(result?.code)) {
+      return json({ ok: false, code: result.code, error: result.error,
+        ...(result.uncertain ? { uncertain: true } : {}),
+        ...(result.code === 'CAPACITY_FULL' ? { closed: true } : {}) }, response.status);
+    }
+    if (response.status >= 400 && response.status < 500) {
+      return json({ ok: false, error: 'お申込みを受け付けられませんでした。入力内容をご確認ください。' }, 422);
+    }
     if (!response.ok || !result || result.error || !(result.ok === true || result.success === true)) {
       return json({ ok: false, uncertain: true, error: "受付結果を確認できませんでした。重複を防ぐため、再送せずご案内メールの到着をお待ちください。届かない場合は主催者へお問い合わせください。" }, 502);
     }

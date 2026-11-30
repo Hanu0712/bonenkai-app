@@ -2,5 +2,13 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": false
+  },
+  "functions": {
+    "api/signup.js": {
+      "maxDuration": 60
+    },
+    "api/availability.js": {
+      "maxDuration": 15
+    }
   }
 }
