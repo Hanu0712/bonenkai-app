@@ -1,6 +1,9 @@
+const createCapacityGate = (store, secret) => realCapacityGate(store, secret, () => Date.parse('2026-11-30T20:00:00+09:00'));
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import vm from 'node:vm';
+import { createSignupHandler, forwardToForm } from '../api/signup.js';
+import { createCapacityGate as realCapacityGate } from '../lib/reopening-capacity.mjs';
+import { AtomicStore } from '../tests/support/atomic-store.mjs';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 
 // Run the real proxy and receiver together. Nothing can reach the network.
@@ -9,23 +12,21 @@ const entries={name:'2040682742',kana:'1324035653',email:'1692374138',tel:'10374
 const base={name:'連携確認 テスト',kana:'れんけいかくにん てすと',email:'pipeline-test@example.com',tel:'000-0000-0000',insta:'@pipeline-test',redCarpet:'悩み中',stageExpression:'表現の確認\n'+ 'あ'.repeat(92)};
 const formUrl='https://docs.google.com/forms/d/e/1FAIpQLScKKtAipp61-NZAI7DJw1Cu1_ohmojNdnHNGDJ1jd0yzABRlw/formResponse';
 let writes=[],posts=[],formMode='ok',cases=0;
-const context=vm.createContext({console:{error(){}},URLSearchParams,Date,process:{env:{RESEND_API_KEY:'mock-unused-key'}},fetch:async(url,options)=>{
- assert.equal(url,formUrl);assert.equal(options.method,'POST');
- assert.equal(options.headers['Content-Type'],'application/x-www-form-urlencoded');
- posts.push(Object.fromEntries(new URLSearchParams(options.body)));
- if(formMode==='throw')throw Error('Mock network failure');
- return {ok:formMode==='ok'};
-}});
-const receiver=new vm.SourceTextModule(await fs.readFile(`${root}/api/signup.js`,'utf8'),{context});
-await receiver.link(async spec=>{
- assert.equal(spec,'@vercel/blob');
- return new vm.SyntheticModule(['put'],function(){this.setExport('put',async(_path,data)=>{writes.push(JSON.parse(data));});},{context});
+const receiver = createSignupHandler({
+ getGate: () => createCapacityGate(new AtomicStore(), 'mapping-test-token-not-a-credential'),
+ persist: async record => { writes.push(record); },
+ forward: record => forwardToForm(record, async (url, options) => {
+  assert.equal(url,formUrl);assert.equal(options.method,'POST');
+  assert.equal(options.headers['Content-Type'],'application/x-www-form-urlencoded');
+  posts.push(Object.fromEntries(new URLSearchParams(options.body)));
+  if(formMode==='throw')throw Error('Mock network failure');
+  return {ok:formMode==='ok'};
+ })
 });
-await receiver.evaluate();
 const sharedReceiver=async(url,options)=>{
  assert.equal(url,'https://yoshiko2026.vercel.app/api/signup');assert.equal(options.method,'POST');
  let status=200,body;
- await receiver.namespace.default({method:'POST',body:JSON.parse(options.body)},{status(s){status=s;return this;},json(v){body=v;return this;}});
+ await receiver({method:'POST',body:JSON.parse(options.body)},{status(s){status=s;return this;},json(v){body=v;return this;}});
  assert.equal(body.mailed,status===200?false:undefined,'Only the existing Apps Script may send mail');
  return Response.json(body,{status});
 };
