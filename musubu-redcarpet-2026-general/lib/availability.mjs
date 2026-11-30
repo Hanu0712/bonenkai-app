@@ -15,7 +15,7 @@ export async function availability(request, fetchService = fetch) {
         !['scheduled', 'open', 'busy', 'closed'].includes(value.state) ||
         !Number.isInteger(value.accepted) || value.accepted < 0 || value.accepted > 15 ||
         !Number.isInteger(value.remaining) || value.remaining < 0 || value.remaining > 15 ||
-        (value.state === 'closed') !== (value.accepted === 15) ||
+        (value.state === 'closed') !== (value.accepted === 15 || value.closedByOrganizer === true) ||
         (value.state === 'open' && value.remaining === 0) ||
         (value.state === 'scheduled' && (value.opensAt !== '2026-11-30T20:00:00+09:00' || !Number.isFinite(value.serverNow) || value.serverNow >= Date.parse(value.opensAt)))) throw new Error('Invalid capacity status');
     return Response.json(value, { headers });

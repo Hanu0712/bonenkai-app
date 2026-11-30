@@ -33,18 +33,18 @@
       else if (state !== 'checking') html(node, state === 'scheduled' ? '11/30 20:00受付開始' : '受付確認中');
     });
     document.querySelectorAll('.registration-strip strong').forEach(node => {
-      if (closed) html(node, '満席御礼'); else restore(node);
+      if (closed) html(node, '満員御礼'); else restore(node);
     });
     document.querySelectorAll('.registration-strip>span').forEach(node => {
       if (closed) html(node, '追加募集の受付は終了いたしました'); else restore(node);
     });
     document.querySelectorAll('.hero-copy>.registration-closed,.apply .registration-closed').forEach(node => {
-      if (closed) html(node, '<p class="closed-eyebrow">THANK YOU</p><h2 class="closed-title">満席御礼</h2><p class="closed-thanks">たくさんのお申込みを、ありがとうございます。</p><p class="closed-detail">追加募集は定員に達したため、<br>受付を終了いたしました。</p><p class="closed-note">12月18日、レッドカーペットでお会いしましょう。</p>');
+      if (closed) html(node, '<p class="closed-eyebrow">THANK YOU</p><h2 class="closed-title">満員御礼</h2><p class="closed-thanks">たくさんのお申込みを、ありがとうございます。</p><p class="closed-detail">追加募集の受付を終了いたしました。</p><p class="closed-note">12月18日、レッドカーペットでお会いしましょう。</p>');
       else restore(node);
     });
     const title = document.querySelector('.ed-hero-copy>#reopening-title');
     if (title) {
-      if (closed) html(title, '満席御礼<span class="reopening-inline-copy">追加募集は定員に達したため、受付を終了いたしました。<br><br>12月18日、レッドカーペットでお会いしましょう。</span>');
+      if (closed) html(title, '満員御礼<span class="reopening-inline-copy">追加募集の受付を終了いたしました。<br><br>12月18日、レッドカーペットでお会いしましょう。</span>');
       else restore(title);
     }
     document.querySelectorAll(signupLinks).forEach(link => {
@@ -61,7 +61,7 @@
     });
     const notice = document.getElementById('reopening-availability');
     if (notice) {
-      if (closed) html(notice, '<strong>満席御礼</strong><br>追加募集の受付は終了いたしました。');
+      if (closed) html(notice, '<strong>満員御礼</strong><br>追加募集の受付は終了いたしました。');
       else if (state === 'open') restore(notice);
       else if (state === 'scheduled') html(notice, '<strong>11月30日20:00 受付開始</strong><br>受付開始まで、今しばらくお待ちください。');
       else if (state === 'checking') html(notice, '<strong>受付状況を確認しています</strong>');
@@ -98,33 +98,8 @@
     if (state === 'closed' && poll != null) { clearInterval(poll); poll = null; }
   }
   async function refresh() {
-    if (pending) return pending;
-    pending = (async () => {
-      try {
-        const response = await fetch('/api/availability', { cache: 'no-store', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
-        const result = await response.json();
-        if (!response.ok || result?.ok !== true || result.batch !== BATCH || result.limit !== 15 ||
-            result.opensAt !== '2026-11-30T20:00:00+09:00' || !Number.isSafeInteger(result.serverNow) ||
-            result.accepted + result.remaining > 15 ||
-            (['open', 'busy'].includes(result.state) && result.serverNow < Date.parse(result.opensAt)) ||
-            (['busy', 'closed'].includes(result.state) && result.remaining !== 0) ||
-            !['scheduled', 'open', 'busy', 'closed'].includes(result.state) ||
-            !Number.isInteger(result.accepted) || result.accepted < 0 || result.accepted > 15 ||
-            !Number.isInteger(result.remaining) || result.remaining < 0 || result.remaining > 15 ||
-            (result.state === 'closed') !== (result.accepted === 15) ||
-            (result.state === 'open' && result.remaining === 0)) throw new Error('Capacity status unavailable');
-        if (openingTimer != null) { clearTimeout(openingTimer); openingTimer = null; }
-        if (result.state === 'scheduled') {
-          const opens = Date.parse(result.opensAt);
-          if (result.opensAt !== '2026-11-30T20:00:00+09:00' || !Number.isFinite(result.serverNow) || result.serverNow >= opens) throw new Error('Invalid scheduled status');
-          // Use the receiver's clock, never the visitor's device clock.
-          openingTimer = setTimeout(() => { openingTimer = null; refresh(); }, Math.min(2147483647, Math.max(100, opens - result.serverNow + 100)));
-        }
-        apply(result.state);
-      } catch { apply('unavailable'); }
-      return canSubmit();
-    })();
-    try { return await pending; } finally { pending = null; }
+    apply('closed');
+    return false;
   }
   window.MUSUBU_CAPACITY = Object.freeze({ get canSubmit() { return canSubmit(); }, refresh,
     checkBeforeSubmit: refresh, get message() { return state === 'closed' ? '満席のため、追加募集の受付は終了いたしました。' : unavailableMessage(); } });
