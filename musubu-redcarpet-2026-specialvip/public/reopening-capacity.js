@@ -103,15 +103,15 @@
       try {
         const response = await fetch('/api/availability', { cache: 'no-store', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
         const result = await response.json();
-        if (!response.ok || result?.ok !== true || result.batch !== BATCH || result.limit !== 10 ||
+        if (!response.ok || result?.ok !== true || result.batch !== BATCH || result.limit !== 15 ||
             result.opensAt !== '2026-11-30T20:00:00+09:00' || !Number.isSafeInteger(result.serverNow) ||
-            result.accepted + result.remaining > 10 ||
+            result.accepted + result.remaining > 15 ||
             (['open', 'busy'].includes(result.state) && result.serverNow < Date.parse(result.opensAt)) ||
             (['busy', 'closed'].includes(result.state) && result.remaining !== 0) ||
             !['scheduled', 'open', 'busy', 'closed'].includes(result.state) ||
-            !Number.isInteger(result.accepted) || result.accepted < 0 || result.accepted > 10 ||
-            !Number.isInteger(result.remaining) || result.remaining < 0 || result.remaining > 10 ||
-            (result.state === 'closed') !== (result.accepted === 10) ||
+            !Number.isInteger(result.accepted) || result.accepted < 0 || result.accepted > 15 ||
+            !Number.isInteger(result.remaining) || result.remaining < 0 || result.remaining > 15 ||
+            (result.state === 'closed') !== (result.accepted === 15) ||
             (result.state === 'open' && result.remaining === 0)) throw new Error('Capacity status unavailable');
         if (openingTimer != null) { clearTimeout(openingTimer); openingTimer = null; }
         if (result.state === 'scheduled') {

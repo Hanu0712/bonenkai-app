@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const expected={ok:true,batch:'musubu-2026-final-reopening-20261130',limit:10,accepted:0,remaining:10,state:'scheduled',opensAt:'2026-11-30T20:00:00+09:00',serverNow:Date.parse('2026-11-30T19:00:00+09:00')};
+const expected={ok:true,batch:'musubu-2026-final-reopening-20261130',limit:15,accepted:0,remaining:15,state:'scheduled',opensAt:'2026-11-30T20:00:00+09:00',serverNow:Date.parse('2026-11-30T19:00:00+09:00')};
 test('all deployed availability entrypoints ignore the Vercel execution context when selecting their HTTP transport',async()=>{
  const previous=globalThis.fetch;let calls=0;
  globalThis.fetch=async url=>{assert.equal(url,'https://yoshiko2026.vercel.app/api/availability');calls++;return Response.json(expected)};
