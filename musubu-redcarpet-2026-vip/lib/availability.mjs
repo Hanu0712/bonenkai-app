@@ -7,15 +7,15 @@ export async function availability(request, fetchService = fetch) {
     const response = await fetchService(AVAILABILITY_URL, { cache: 'no-store', redirect: 'error',
       headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
     const value = await response.json();
-    if (!response.ok || value?.ok !== true || value.batch !== BATCH || value.limit !== 10 ||
+    if (!response.ok || value?.ok !== true || value.batch !== BATCH || value.limit !== 15 ||
         value.opensAt !== '2026-11-30T20:00:00+09:00' || !Number.isSafeInteger(value.serverNow) ||
-        value.accepted + value.remaining > 10 ||
+        value.accepted + value.remaining > 15 ||
         (['open', 'busy'].includes(value.state) && value.serverNow < Date.parse(value.opensAt)) ||
         (['busy', 'closed'].includes(value.state) && value.remaining !== 0) ||
         !['scheduled', 'open', 'busy', 'closed'].includes(value.state) ||
-        !Number.isInteger(value.accepted) || value.accepted < 0 || value.accepted > 10 ||
-        !Number.isInteger(value.remaining) || value.remaining < 0 || value.remaining > 10 ||
-        (value.state === 'closed') !== (value.accepted === 10) ||
+        !Number.isInteger(value.accepted) || value.accepted < 0 || value.accepted > 15 ||
+        !Number.isInteger(value.remaining) || value.remaining < 0 || value.remaining > 15 ||
+        (value.state === 'closed') !== (value.accepted === 15) ||
         (value.state === 'open' && value.remaining === 0) ||
         (value.state === 'scheduled' && (value.opensAt !== '2026-11-30T20:00:00+09:00' || !Number.isFinite(value.serverNow) || value.serverNow >= Date.parse(value.opensAt)))) throw new Error('Invalid capacity status');
     return Response.json(value, { headers });

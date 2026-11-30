@@ -17,7 +17,7 @@ test('Japan opening time is exactly 2026-11-30 11:00 UTC',()=>{
  assert.equal(REOPENING_OPENS_MS,Date.parse('2026-11-30T11:00:00Z'));
 });
 
-test('shared HTTP receiver blocks all four courses 1ms before opening, opens exactly at 20:00, admits only ten',async()=>{
+test('shared HTTP receiver blocks all four courses 1ms before opening, opens exactly at 20:00, admits only fifteen',async()=>{
  let clock=REOPENING_OPENS_MS-1;const store=new AtomicStore();let saved=0,forwarded=0;
  // Existing manual/historical registration, including the separately added guest, cannot consume the new batch.
  store.values.set('signups/manual-addition.json',{value:record(999),etag:'existing'});
@@ -28,11 +28,11 @@ test('shared HTTP receiver blocks all four courses 1ms before opening, opens exa
  assert.equal((await createCapacityGate(store,secret,()=>clock).status()).state,'scheduled');
  clock=REOPENING_OPENS_MS;
  const after=await Promise.all(Array.from({length:100},(_,n)=>invoke(handler,n)));
- assert.equal(after.filter(r=>r.body.ok).length,10);assert.equal(saved,10);assert.equal(forwarded,10);
+ assert.equal(after.filter(r=>r.body.ok).length,15);assert.equal(saved,15);assert.equal(forwarded,15);
  assert.equal((await invoke(handler,101)).body.code,'CAPACITY_FULL');
  clock+=3600000;
  const redeployed=createCapacityGate(store,secret,()=>clock);
- assert.equal((await redeployed.status()).state,'closed');assert.equal((await redeployed.status()).accepted,10);
+ assert.equal((await redeployed.status()).state,'closed');assert.equal((await redeployed.status()).accepted,15);
 });
 
 for(const suffix of ['', '-general','-vip','-specialvip','-premiumvip']){
@@ -44,7 +44,7 @@ for(const suffix of ['', '-general','-vip','-specialvip','-premiumvip']){
   assert.equal((await (await availability(req,async()=>Response.json(status))).json()).state,'scheduled');
   const invalid=await availability(req,async()=>Response.json({...status,serverNow:REOPENING_OPENS_MS}));
   assert.equal(invalid.status,503);
-  for(const bad of [{...status,state:'open'}, {...status,opensAt:undefined,state:'open'}, {...status,state:'busy',serverNow:REOPENING_OPENS_MS}, {...status,accepted:9,remaining:10}]) {
+  for(const bad of [{...status,state:'open'}, {...status,opensAt:undefined,state:'open'}, {...status,state:'busy',serverNow:REOPENING_OPENS_MS}, {...status,accepted:14,remaining:15}]) {
    assert.equal((await availability(req,async()=>Response.json(bad))).status,503);
   }
   const response=await register(new Request('https://review.example/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(record(0))}),async()=>Response.json({ok:false,code:'CAPACITY_NOT_OPEN',error:'20:00受付開始'},{status:409}));
@@ -61,7 +61,7 @@ test('the real browser controller uses server time and opens automatically witho
   const doc={body,hidden:false,getElementById(){return null},querySelector(){return null},querySelectorAll(){return []},addEventListener(name,fn){events[name]=fn}};
   const context=vm.createContext({document:doc,window:{addEventListener(name,fn){events[name]=fn}},Date:WrongDeviceDate,AbortSignal,Number,Object,WeakMap,Promise,Error,queueMicrotask,
    setInterval(){return 1},clearInterval(){},setTimeout(fn,ms){timers.push({fn,ms});return timers.length},clearTimeout(){},
-   fetch:async()=>{if(fail)throw Error('offline');return Response.json({ok:true,batch:'musubu-2026-final-reopening-20261130',limit:10,accepted:0,remaining:10,opensAt:REOPENING_OPENS_AT,serverNow,state:serverNow<REOPENING_OPENS_MS?'scheduled':'open'})}});
+   fetch:async()=>{if(fail)throw Error('offline');return Response.json({ok:true,batch:'musubu-2026-final-reopening-20261130',limit:15,accepted:0,remaining:15,opensAt:REOPENING_OPENS_AT,serverNow,state:serverNow<REOPENING_OPENS_MS?'scheduled':'open'})}});
   vm.runInContext(source,context);
   await context.window.MUSUBU_CAPACITY.refresh();
   assert.equal(body.dataset.capacityState,'scheduled');assert.equal(context.window.MUSUBU_CAPACITY.canSubmit,false);
