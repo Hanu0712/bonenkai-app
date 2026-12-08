@@ -5,12 +5,12 @@ const SURVEY_CONFIG = Object.freeze({
   responseSheet: 'アンケート回答',
   responseGid: 1569018389,
   timeZone: 'Asia/Tokyo',
-  deadline: '2026-12-05T23:59:59+09:00'
+  deadline: '2026-12-09T23:59:59+09:00'
 });
 const SURVEY_HEADERS = ["回答順", "回答日時", "お名前（申込時）", "参加区分（自動）", "ふりがな", "レッドカーペット参加", "歩き方", "同行者1人目", "同行者2人目", "同行者3人目", "同行者4人目", "読み仮名・姓", "読み仮名・名", "肩書き", "当日の装い", "メインカラー", "その他の色", "相談・配慮事項", "写真・動画の掲載", "照合メモ", "回答ID", "更新日時"];
 const ATTIRE = ["タキシード", "スーツ", "ドレス", "ワンピース", "お着物"];
 const COLORS = ['ブラック','ホワイト・アイボリー','ボルドー系','ピンク系','オレンジ系','グリーン系','ブルー系','ブラウン系','未定','その他'];
-function doGet() {return surveyJson_({ok:true,release:'musubu-survey-20261201-v1'});}
+function doGet() {return surveyJson_({ok:true,release:'musubu-survey-20261201-v1',deadline:SURVEY_CONFIG.deadline});}
 function surveyText_(value, max, label, required) {
   const text = typeof value === 'string' ? value.trim() : '';
   if (required && !text) throw new Error(label + 'をご記入ください。');
