@@ -9,6 +9,9 @@
     },
     "api/availability.js": {
       "maxDuration": 15
+    },
+    "api/vip-lunch.js": {
+      "maxDuration": 60
     }
   }
 }

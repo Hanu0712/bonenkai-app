@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {ENTRIES,validateLunch,forwardLunch,createLunchHandler} from '../api/vip-lunch.js';
+const valid={name:'動作 確認',kana:'どうさ かくにん',phone:'000-0000-0000',ng:'なし',drink:'ソフトドリンク'};
+const response=()=>({statusCode:0,headers:{},body:null,setHeader(k,v){this.headers[k]=v;},status(s){this.statusCode=s;return this;},json(v){this.body=v;return this;}});
+test('全5項目の検証と飲み物の選択を確認する',()=>{assert.deepEqual(validateLunch(valid),valid);for(const key of Object.keys(valid))assert.throws(()=>validateLunch({...valid,[key]:''}));assert.throws(()=>validateLunch({...valid,drink:'未選択'}));assert.throws(()=>validateLunch({...valid,phone:'123'}));assert.throws(()=>validateLunch({...valid,kana:'abc'}));});
+test('余分なプロパティを保存先に渡さない',()=>assert.deepEqual(validateLunch({...valid,email:'unused@example.invalid'}),valid));
+test('公開確認前は保存先へ転送しない',async()=>{let called=0;const res=response();await createLunchHandler({ready:()=>false,forward:async()=>{called++;return true;}})({method:'POST',body:valid},res);assert.equal(res.statusCode,503);assert.equal(called,0);});
+test('入力が不正な場合は転送しない',async()=>{let called=0;const res=response();await createLunchHandler({ready:()=>true,forward:async()=>{called++;return true;}})({method:'POST',body:{...valid,ng:''}},res);assert.equal(res.statusCode,400);assert.equal(called,0);});
+test('フォームの実際の5項目へ正しく対応する',async()=>{const ok=await forwardLunch(valid,async(url,options)=>{assert.ok(url.includes('1FAIpQLSdNK_ACoidURS6HjLL7za4r0-l9C1nV4g2PW8TXp8x6EVYMsA/formResponse'));assert.equal(options.method,'POST');const data=new URLSearchParams(options.body);assert.equal([...data].length,5);for(const [key,entry]of Object.entries(ENTRIES))assert.equal(data.get(entry),valid[key]);return {ok:true,text:async()=>'<div>VIPランチ会のご回答を受け付けました。</div>'};});assert.equal(ok,true);});
+test('未公開のページや一般的な成功HTTP応答を保存成功と扱わない',async()=>{assert.equal(await forwardLunch(valid,async()=>({ok:true,text:async()=>'<div>このフォームは公開されていません。</div>'})),false);assert.equal(await forwardLunch(valid,async()=>({ok:false})),false);});
+test('保存確認後にだけ成功を返す',async()=>{for(const saved of [true,false]){const res=response();await createLunchHandler({ready:()=>true,forward:async()=>saved})({method:'POST',body:valid},res);assert.equal(res.statusCode,saved?200:502);assert.equal(res.body.ok,saved);}});
+test('通信結果が不明な場合は再送せずエラーを返す',async()=>{let called=0;const res=response();await createLunchHandler({ready:()=>true,forward:async()=>{called++;throw new Error('timeout');}})({method:'POST',body:valid},res);assert.equal(res.statusCode,502);assert.equal(called,1);});
